@@ -21,7 +21,8 @@ public class Main extends Activity {
     SharedPreferences prefs;
     LinearLayout column, source, seekrow, actions, depthRow;
     final TextView[] models = new TextView[3];
-    TextView headphone, variantInfo;
+    TextView headphone, variantInfo, compare;
+    Dialog comparison;
     TextView title, detail, power, action, alt, adapt, manual, depthLabel, profile, profileSub, foam, badge,
             legend, readout, time, reset, route, summary, stop;
     SeekBar depth, seek;
@@ -246,18 +247,18 @@ public class Main extends Activity {
                 : variant ? Tuning.HINT[device]
                           : NOTE;
         for (int j = 0; j < names.length; j++) {
-            final int k = j;
+            final int k = kind == 0 ? (j == 0 ? NATURAL : j - 1) : j;
             boolean selected = (routes                   ? Engine.options.route
                                                : variant ? Engine.options.tuning.variant
                                                          : preset())
-                    == j;
+                    == k;
             LinearLayout line = row(list, j > 0 ? 5 : 0);
             pad(line, 13, 11);
             line.setBackground(new RippleDrawable(ColorStateList.valueOf(0x33ffffff),
                     bg(selected ? 0xff382e26 : 0xff222426, 14), bg(WHITE, 14)));
             LinearLayout group = put(line, box(false), 0, W, 0);
-            put(group, label(names[j], 16, selected ? GOLD : WHITE, true), FULL, W, 0);
-            put(group, label(hints[j], 13, MUTED, false), FULL, W, 4);
+            put(group, label(names[k], 16, selected ? GOLD : WHITE, true), FULL, W, 0);
+            put(group, label(hints[k], 13, MUTED, false), FULL, W, 4);
             if (selected)
                 put(line, label("✓", 18, GOLD, true), W, W, 8);
             line.setSelected(selected);
@@ -300,28 +301,87 @@ public class Main extends Activity {
                 .setNegativeButton("Отмена", null)
                 .show();
     }
+    void compareSound() {
+        Engine.State s = Engine.state;
+        if (s.failed || s.v == null || s.applied != Engine.options || !Engine.options.on) {
+            toast("Сначала включите EQ и музыку");
+            return;
+        }
+        if (s.mode == 2 && !s.playing) {
+            toast("Запустите воспроизведение");
+            return;
+        }
+        final float match = s.reference;
+        Dialog dlg = comparison = new Dialog(this);
+        dlg.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        LinearLayout b = box(false);
+        b.setBackground(bg(CARD, 22));
+        pad(b, 18, 19);
+        put(b, label("Сравнение A / B", 20, WHITE, true), FULL, W, 0);
+        put(b, label(Tuning.SHORT_NAME[Engine.options.model] + "   ·   " + NAME[preset()], 14, GOLD, true),
+                FULL, W, 6);
+        TextView info = put(b,
+                label("A — ровные полосы, B — ваши настройки. Для A уровень подобран примерно по спектру при "
+                      + "открытии. Переключайте на одном фрагменте без смены громкости.",
+                        14, MUTED, false),
+                FULL, W, 14);
+        info.setLineSpacing(d(3), 1);
+        LinearLayout row = row(b, 18);
+        TextView a = button(row, "A  ·  Ровно", 0, 0, null);
+        TextView wet = button(row, "B  ·  С EQ", 0, 8, null);
+        select(a, false);
+        select(wet, true);
+        TextView status = put(b, label("B  ·  Обработка включена", 14, MINT, true), FULL, W, 14);
+        a.setOnClickListener(v -> {
+            Engine.options = new Engine.Options(prefs, match);
+            select(a, true);
+            select(wet, false);
+            status.setText("A  ·  Ровно    " + format(match) + " дБ");
+            refresh();
+        });
+        wet.setOnClickListener(v -> {
+            Engine.refresh(this);
+            select(a, false);
+            select(wet, true);
+            status.setText("B  ·  Обработка включена");
+            refresh();
+        });
+        button(b, "Вернуться к эквалайзеру", FULL, 16, v -> dlg.dismiss());
+        dlg.setOnDismissListener(x -> {
+            comparison = null;
+            Engine.refresh(this);
+            refresh();
+        });
+        dlg.setContentView(b);
+        dlg.getWindow().setBackgroundDrawable(new ColorDrawable(0));
+        dlg.show();
+        dlg.getWindow().setLayout(
+                Math.min(d(440), getResources().getDisplayMetrics().widthPixels - d(30)), W);
+    }
     void help() {
         new AlertDialog.Builder(this)
-                .setTitle("99 Studio  •  2.1")
+                .setTitle("99 Studio  •  2.2")
                 .setMessage(
-                        "Выберите наушники вверху. Это выбор настройки EQ, он не переключает Bluetooth. Для "
-                        + "каждой модели отдельно сохраняются профиль, правки полос, вариант звучания, режим "
-                        + "и сила адаптации.\n\nMeze 99 Classics 2nd Gen\nУкажите, установлены ли "
-                        + "комплектные демпферы.\n\nOnePlus Buds Pro 3 и Pro 4\nНачните со штатной настройки "
-                        + "наушников без дополнительного усиления баса. Если у вас настроен персональный "
-                        + "звук, попробуйте «Свой EQ». Варианты меняют звук только в 99 Studio. Профили "
-                        + "авторские и зависят от посадки и прошивки.\n\nВ потоке включите EQ и запустите "
-                        + "музыку. Общий выход может влиять на все звуки. Некоторые телефоны, USB-режимы и "
-                        + "плееры обходят эффекты Android. Сравните с отключённым EQ. Если разницы нет, "
-                        + "смените подключение, перезапустите плеер или откройте файл. Выключите второй "
-                        + "EQ.\n\nДля файлов работает встроенная обработка. Поддержка форматов зависит от "
-                        + "Android.\n\nАнализатор учитывает последнюю секунду музыки и обновляет коррекцию "
-                        + "примерно каждые 100 мс. Свежие звуки имеют больший вес. Он мягко ослабляет "
-                        + "преобладающие области и не усиливает отсутствующие. График показывает настройки "
-                        + "фильтров, а не измерения наушников. При запасном Android EQ несколько полос могут "
-                        + "объединяться.\n\nТяните ползунки или коснитесь полосы для настройки с шагом 0,1 "
-                        + "дБ. Изменения хранятся для каждого профиля. Верхняя кнопка отключает обработку "
-                        + "для сравнения.")
+                        "«Естественный» бережнее меняет тембр. «Баланс» сохраняет прежнюю обработку версии "
+                        + "2.1. Кнопка A/B сравнивает варианты с приблизительным выравниванием уровня. Для "
+                        + "полного отключения нажмите EQ или «Стоп».\n\nВыберите наушники вверху. Это выбор "
+                        + "настройки EQ, он не переключает Bluetooth. Для каждой модели отдельно сохраняются "
+                        + "профиль, правки полос, вариант звучания, режим и сила адаптации.\n\nMeze 99 "
+                        + "Classics 2nd Gen\nУкажите, установлены ли комплектные демпферы.\n\nOnePlus Buds "
+                        + "Pro 3 и Pro 4\nНачните со штатной настройки наушников без дополнительного "
+                        + "усиления баса. Если у вас настроен персональный звук, попробуйте «Свой EQ». "
+                        + "Варианты меняют звук только в 99 Studio. Профили авторские и зависят от посадки и "
+                        + "прошивки.\n\nВ потоке включите EQ и запустите музыку. Общий выход может влиять на "
+                        + "все звуки. Некоторые телефоны, USB-режимы и плееры обходят эффекты Android. "
+                        + "Сравните с отключённым EQ. Если разницы нет, смените подключение, перезапустите "
+                        + "плеер или откройте файл. Выключите второй EQ.\n\nДля файлов работает встроенная "
+                        + "обработка. Поддержка форматов зависит от Android.\n\nАнализатор учитывает "
+                        + "последнюю секунду музыки и обновляет коррекцию примерно каждые 100 мс. Свежие "
+                        + "звуки имеют больший вес. Он мягко ослабляет преобладающие области и не усиливает "
+                        + "отсутствующие. График показывает настройки фильтров, а не измерения наушников. "
+                        + "При запасном Android EQ несколько полос могут объединяться.\n\nТяните ползунки "
+                        + "или коснитесь полосы для настройки с шагом 0,1 дБ. Изменения хранятся для каждого "
+                        + "профиля. Верхняя кнопка отключает обработку для сравнения.")
                 .setPositiveButton("Понятно", null)
                 .show();
     }
@@ -442,6 +502,10 @@ public class Main extends Activity {
         LinearLayout eq = card();
         LinearLayout t = row(eq, 0);
         put(t, label("Эквалайзер", 19, WHITE, true), 0, W, 0);
+        compare = button(t, "A/B", W, 4, v -> compareSound());
+        compare.setMinHeight(d(32));
+        compare.setTextSize(13);
+        compare.setContentDescription("Сравнение при близкой громкости");
         badge = put(t, label("", 11, GOLD, true), W, W, 2);
         pad(badge, 9, 5);
         LinearLayout modes = row(eq, 14);
@@ -544,7 +608,9 @@ public class Main extends Activity {
         skin(power, running && o.on ? MINT : MUTED, running && o.on ? 0xff193632 : SUB, 24);
         select(adapt, auto);
         select(manual, !auto);
-        badge.setText(live                      ? "●  LIVE"
+        compare.setVisibility(active && s.v != null ? 0 : 8);
+        badge.setText(o.comparing               ? "ЭТАЛОН"
+                        : live                  ? "●  LIVE"
                         : !running              ? "НАСТРОЙКА"
                         : s.failed              ? "НЕТ EQ"
                         : !o.on                 ? "ОБХОД"
@@ -564,7 +630,7 @@ public class Main extends Activity {
         int variant = o.tuning.variant;
         foam.setText(Tuning.VARIANT[o.model][variant] + "  ▾");
         foam.setContentDescription("Вариант звучания · " + Tuning.VARIANT[o.model][variant]);
-        foam.setEnabled(preset() != NAME.length - 1);
+        foam.setEnabled(preset() != FLAT);
         foam.setAlpha(foam.isEnabled() ? 1f : .46f);
         variantInfo.setVisibility(foam.isEnabled() ? 0 : 8);
         variantInfo.setText(Tuning.HINT[o.model][variant]);
@@ -586,11 +652,7 @@ public class Main extends Activity {
         depthLabel.setText(depth.getProgress() + " %");
         legend.setText(
                 live ? "Точки · сейчас   /   риски · база" : "Частоты, Гц   /   ±" + (int) bank.span + " дБ");
-        readout.setText("Вход  "
-                + format(running && !o.on ? 0
-                                : real    ? s.pad
-                                          : Tone.pad(o.base, o.strength))
-                + " дБ");
+        readout.setText("Вход  " + format(running && !o.on ? 0 : real ? s.pad : o.gain) + " дБ");
         String info = !auto ? "Фиксированные полосы. Коснитесь для правки."
                             : "Автокоррекция во время музыки · шаг 0,1 с";
         if (running && !o.on)
@@ -640,6 +702,8 @@ public class Main extends Activity {
     }
     @Override
     protected void onPause() {
+        if (comparison != null)
+            comparison.dismiss();
         h.removeCallbacks(update);
         super.onPause();
     }

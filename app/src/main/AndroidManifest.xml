@@ -1,4 +1,4 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="studio.walnut.eq" android:versionCode="21" android:versionName="2.1">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="studio.walnut.eq" android:versionCode="22" android:versionName="2.2">
  <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="35"/>
  <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>
  <uses-permission android:name="android.permission.RECORD_AUDIO"/>
@@ -19,4 +19,3 @@
   </service>
  </application>
 </manifest>
-

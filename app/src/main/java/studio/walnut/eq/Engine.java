@@ -20,24 +20,40 @@ public final class Engine extends Service {
         String key(String k) {
             return Tuning.key(model, k);
         }
+        final boolean comparing;
+        final float gain;
         Options(SharedPreferences p) {
+            this(p, Float.NaN);
+        }
+        Options(SharedPreferences p, float reference) {
+            comparing = !Float.isNaN(reference);
             model = (int) clip(p.getInt("headphones", 0), 0, Tuning.FULL_NAME.length - 1);
             int preset = (int) clip(p.getInt(key("preset"), 0), 0, NAME.length - 1);
             int variant = model == 0
                     ? (p.getBoolean("foam", false) ? 1 : 0)
                     : (int) clip(p.getInt(key("variant"), 0), 0, Tuning.VARIANT[model].length - 1);
+            if (preset == 0 && !p.contains(key("preset"))) {
+                boolean custom = false;
+                for (int i = 0; i < N; i++)
+                    if (p.getInt(key("trim0." + i), 0) != 0)
+                        custom = true;
+                if (!custom)
+                    preset = NATURAL;
+            }
             float[] trim = new float[N];
             for (int i = 0; i < N; i++) trim[i] = p.getInt(key("trim" + preset + "." + i), 0) / 10f;
             tuning = new Tuning(model, variant, preset, trim);
             base = tuning.base;
             depth = (int) clip(p.getInt(key("depth"), 70), 1, 100);
             strength = p.getBoolean(key("auto"), true) ? depth / 100f : 0;
+            gain = comparing ? reference : tuning.input(strength);
             on = p.getBoolean("on", true);
             route = p.getInt("route", 0);
         }
     }
     static class State {
         Options applied;
+        float reference;
         int mode, position, duration, id;
         String title = "", detail = "", backend = "", issue = "";
         float[] v;
@@ -317,6 +333,11 @@ public final class Engine extends Service {
                                         : s.failed ? "Нет EQ"
                                         : s.live   ? "Адаптация"
                                                    : "Ожидание / статика");
+        if (s.v != null)
+            s.reference = Tuning.reference(s.v, s.pad,
+                    player != null             ? player.meter
+                            : external != null ? external.meter
+                                               : null);
         s.applied = player != null ? player.settings : external != null ? external.options : null;
         String noticeKey = options.model + " " + msg;
         if (!notification.equals(noticeKey)) {

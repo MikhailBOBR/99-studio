@@ -35,6 +35,9 @@ final class Tuning {
     static final float[][] LIFT = {{1, 1, 1, 1, 1, 1, 1, 1, 1, 1},
             {.52f, .45f, .68f, .95f, 1, 1, .85f, .42f, .25f, .36f},
             {.86f, .68f, .8f, .96f, 1, 1, 1, .82f, .62f, .72f}};
+    static final float[][] LIGHT = {{0, -.1f, -.2f, 0, 0, .1f, .2f, .1f, -.4f, .2f},
+            {0, -.4f, -.3f, 0, .1f, .2f, .1f, 0, -.5f, .1f},
+            {0, -.2f, -.1f, 0, .1f, .2f, .1f, .1f, -.2f, .2f}};
     final int model, variant, preset;
     final float[] base;
     static String key(int model, String field) {
@@ -44,6 +47,20 @@ final class Tuning {
         this.model = model;
         this.variant = variant;
         this.preset = preset;
+        if (preset == NATURAL) {
+            base = new float[N];
+            for (int i = 0; i < N; i++) {
+                float v = LIGHT[model][i];
+                if (model == 0 && variant == 1)
+                    v += .35f * (MODEL[1][i] - MODEL[0][i]);
+                if (model > 0 && variant == 3)
+                    v *= .5f;
+                else if (model > 0)
+                    v += EXTRA[model - 1][variant][i];
+                base[i] = tenth(clip(v + trim[i], -6, 6));
+            }
+            return;
+        }
         if (model == 0) {
             base = Tone.base(preset, variant == 1, trim);
             return;
@@ -52,13 +69,34 @@ final class Tuning {
         for (int i = 0; i < N; i++) {
             float stock = BUDS[model - 1][i];
             float offset = variant == 3 ? stock * .5f : stock + EXTRA[model - 1][variant][i];
-            if (preset == NAME.length - 1)
+            if (preset == FLAT)
                 offset = 0;
             base[i] = tenth(clip(offset + STYLE[preset][i] + trim[i], -6, 6));
         }
     }
+    float input(float depth) {
+        if (preset != NATURAL)
+            return pad(base, depth);
+        float high = 0;
+        for (float v : base) high = Math.max(high, v);
+        // Fixed margin includes the maximum positive adaptive offset, plus rounding.
+        return -(float) Math.ceil((high + .36 * depth + .18) * 10) / 10;
+    }
+    // Predicted broadband level for an A/B reference. No feedback into the EQ.
+    static float reference(float[] v, float gain, Analysis a) {
+        double raw = 0, wet = 0;
+        if (a != null)
+            for (double e : a.smoothPower) raw += e;
+        double[] power = raw > 1e-8 ? a.smoothPower : Analysis.REF;
+        raw = 0;
+        for (int i = 0; i < N; i++) {
+            raw += power[i];
+            wet += power[i] * Math.pow(10, v[i] / 10.0);
+        }
+        return tenth(clip(gain + (float) (10 * Math.log10(wet / raw)), -24, 0));
+    }
     float[] apply(float[] delta, float depth) {
-        if (model == 0)
+        if (model == 0 && preset != NATURAL)
             return mix(base, delta, depth);
         float[] result = new float[N];
         for (int i = 0; i < N; i++) {
@@ -74,6 +112,14 @@ final class Tuning {
             else if (model == 2 && variant == 2 && i >= 4 && i <= 6 && delta[i] < 0)
                 w *= .74f;
             float adjust = clip(delta[i] * w, -2.45f, .85f);
+            if (preset == NATURAL) {
+                // Protect sustained cymbals and vocal air. Avoid doubling a static cut.
+                float limit = i == 9 ? .27f : i >= 7 ? .48f : i < 3 ? .85f : .66f;
+                float scale = i >= 7 ? (adjust < 0 ? .29f : .56f) : i <= 2 ? .52f : .46f;
+                if (base[i] < -.35f && adjust < 0)
+                    scale *= .8f;
+                adjust = clip(adjust * scale, -limit, .36f);
+            }
             result[i] = tenth(clip(base[i] + depth * adjust, -6, 6));
         }
         return result;

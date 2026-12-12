@@ -2,17 +2,19 @@ package studio.walnut.eq;
 import java.util.Arrays;
 
 final class Tone {
+    static final int FLAT = 10, NATURAL = 11;
     static final int N = 10, STEP_MS = 100, STEPS = 1000 / STEP_MS;
     static final int[] F = {45, 90, 180, 360, 710, 1400, 2800, 5000, 7200, 12000};
     static final int[] EDGE = {64, 127, 255, 505, 1000, 1980, 3740, 6000, 9300, 20000};
     static final String[] LABEL = {"45", "90", "180", "360", "710", "1.4k", "2.8k", "5k", "7.2k", "12k"};
     static final String[] NAME = {"Баланс", "Глубина", "Вокал", "Мягкий", "Рок", "Электроника", "Акустика",
-            "Джаз", "Классика", "Кино", "Без коррекции"};
+            "Джаз", "Классика", "Кино", "Без коррекции", "Естественный"};
     static final String[] NOTE = {"Чистая середина и спокойный верх", "Плотный саб-бас без лишнего гула",
             "Голос ближе, бас легче", "Для ярких записей и долгого прослушивания",
             "Атака гитар и собранная бочка", "Глубокий низ и ясный ритм", "Струны и естественные обертоны",
             "Тёплый контрабас и мягкие тарелки", "Ровная середина и воздушный верх",
-            "Диалоги на фоне глубокого баса", "Ровная основа для ручной настройки"};
+            "Диалоги на фоне глубокого баса", "Ровная основа для ручной настройки",
+            "Минимум изменений тембра, больше воздуха и меньше потери уровня"};
     static final float[][] STYLE = {new float[N], {2, 1.3f, .2f, -.2f, 0, 0, .2f, 0, 0, 0},
             {-1.2f, -1, -.8f, -.3f, .4f, 1.2f, 1, .1f, -.2f, -.3f},
             {.3f, .2f, 0, .2f, 0, -.3f, -.5f, -1.3f, -1.4f, -1.1f},
@@ -33,9 +35,8 @@ final class Tone {
     static float[] base(int preset, boolean foam, float[] trim) {
         float[] v = new float[N];
         for (int i = 0; i < N; i++)
-            v[i] = tenth(clip(
-                    trim[i] + STYLE[preset][i] + (preset == NAME.length - 1 ? 0 : MODEL[foam ? 1 : 0][i]), -6,
-                    6));
+            v[i] = tenth(
+                    clip(trim[i] + STYLE[preset][i] + (preset == FLAT ? 0 : MODEL[foam ? 1 : 0][i]), -6, 6));
         return v;
     }
     static float[] mix(float[] base, float[] auto, float strength) {

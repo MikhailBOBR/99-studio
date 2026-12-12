@@ -105,8 +105,10 @@ final class External {
         AudioEffect fx = effect();
         if (!fx.hasControl())
             throw new IllegalStateException("control");
-        float[] v = meter == null ? o.base : o.tuning.apply(meter.delta, o.strength);
-        float pad = pad(o.base, o.strength);
+        float[] v = o.comparing ? new float[N]
+                : meter == null ? o.base
+                                : o.tuning.apply(meter.delta, o.strength);
+        float pad = o.gain;
         float[] read = new float[N];
         if (dp != null) {
             if (force || pad != appliedPad)
@@ -175,7 +177,8 @@ final class External {
                 boolean hadSignal = live;
                 live = meter.step();
                 change |= hadSignal != live
-                        || !java.util.Arrays.equals(desired, o.tuning.apply(meter.delta, o.strength));
+                        || !o.comparing
+                                && !java.util.Arrays.equals(desired, o.tuning.apply(meter.delta, o.strength));
             }
         }
         boolean verify = now - check > 3000;

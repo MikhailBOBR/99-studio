@@ -160,8 +160,9 @@ final class Player {
     }
     void update() {
         settings = Engine.options;
-        values = settings.on ? settings.tuning.apply(meter.delta, settings.strength) : new float[N];
-        gain = settings.on ? pad(settings.base, settings.strength) : 0;
+        values = settings.on && !settings.comparing ? settings.tuning.apply(meter.delta, settings.strength)
+                                                    : new float[N];
+        gain = settings.on ? settings.gain : 0;
     }
     void output(ByteBuffer buf) {
         buf.order(ByteOrder.LITTLE_ENDIAN);
