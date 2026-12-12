@@ -78,6 +78,10 @@ def build(target, tmp):
     extra = []
     if target == "debug":
         extra = ["--rename-manifest-package", "studio.walnut.eq.debug"]
+    elif target == "lab":
+        manifest = ROOT / "lab/AndroidManifest.xml"
+        sources.append(ROOT / "lab/Measure.java")
+        extra = ["--custom-package", "studio.walnut.eq"]
     run(aapt, "link", "-I", jar, "--manifest", manifest, "--java", generated,
         *extra, "-o", apk, resources)
     run("javac", "-encoding", "UTF-8", "--release", "8", "-classpath", jar,
@@ -99,7 +103,7 @@ def build(target, tmp):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("target", choices=["debug", "unsigned", "test"], nargs="?", default="debug")
+    parser.add_argument("target", choices=["debug", "unsigned", "test", "lab"], nargs="?", default="debug")
     args = parser.parse_args()
     BUILD.mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(dir=BUILD) as folder:
