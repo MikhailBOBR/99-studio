@@ -52,6 +52,14 @@ def sign(tools, apk, output):
     run("java", "-jar", signer, "verify", "--verbose", output)
 
 
+def test(tmp):
+    source = APP / "java/studio/walnut/eq"
+    run("javac", "-encoding", "UTF-8", "--release", "8", "-d", tmp,
+        source / "Tone.java", source / "Tuning.java", *sorted((ROOT / "tests").glob("*.java")))
+    for suite in ("Test", "Response"):
+        run("java", "-cp", tmp, "studio.walnut.eq." + suite)
+
+
 def build(target, tmp):
     jar, tools = android_sdk()
     ext = ".exe" if os.name == "nt" else ""
@@ -91,9 +99,12 @@ def build(target, tmp):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("target", choices=["debug", "unsigned"], nargs="?", default="debug")
+    parser.add_argument("target", choices=["debug", "unsigned", "test"], nargs="?", default="debug")
     args = parser.parse_args()
     BUILD.mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(dir=BUILD) as folder:
-        build(args.target, Path(folder))
+        if args.target == "test":
+            test(Path(folder))
+        else:
+            build(args.target, Path(folder))
 
